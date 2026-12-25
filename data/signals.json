@@ -11,21 +11,5 @@
     "active_event": null,
     "upcoming_today": []
   },
-  "signals": [
-    {
-      "id": "BUY_2026-12-26 01:00:00",
-      "candle_time": "2026-12-26 01:00:00",
-      "detected_at": "2026-12-26 01:25 WIB",
-      "pair": "XAUUSD",
-      "action": "BUY",
-      "entry": 3639.77,
-      "sl": 3638.77,
-      "tp1": 3640.77,
-      "tp2": 3641.77,
-      "atr": 0.67,
-      "rsi": 49.0,
-      "reason": "TES END-TO-END",
-      "news_warning": null
-    }
-  ]
+  "signals": []
 }
