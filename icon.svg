@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#020617" />
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#f59e0b" stroke-width="14" />
+  <text x="50%" y="48%" text-anchor="middle" dominant-baseline="middle" fill="#f59e0b" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="148">XAU</text>
+  <text x="50%" y="72%" text-anchor="middle" dominant-baseline="middle" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="60" letter-spacing="8">SIGNAL</text>
+</svg>
