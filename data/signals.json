@@ -1,1 +1,15 @@
-hhg
+{
+  "last_checked": "-",
+  "market_status": {
+    "price": 0,
+    "h1_trend": "WAITING",
+    "m15_rsi": 0,
+    "m15_atr": 0
+  },
+  "news_status": {
+    "in_news_window": false,
+    "active_event": null,
+    "upcoming_today": []
+  },
+  "signals": []
+}
