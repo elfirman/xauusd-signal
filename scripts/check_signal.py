@@ -5,9 +5,9 @@ import pandas as pd
 from datetime import datetime, timezone, timedelta
 
 # Ambil kredensial dari GitHub Secrets
-TWELVE_DATA_API_KEY = os.environ.get("3cc80cad9b3c457482e54d00ef4211ef")
-TELEGRAM_BOT_TOKEN = os.environ.get("9190140388:AAEx1ODPT-9WFLioEp-V39X34xgDdYKKdmU")
-TELEGRAM_CHAT_ID = os.environ.get("773373229")
+TWELVE_DATA_API_KEY = os.environ.get("TWELVE_DATA_API_KEY")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
 DATA_FILE = "data/signals.json"
 WIB = timezone(timedelta(hours=7))
