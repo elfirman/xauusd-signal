@@ -1,1 +1,462 @@
-j
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAUUSD Signal Dashboard</title>
+
+  <!-- PWA & Mobile App Meta Tags -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="XAU Signal" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- Header & Market Status -->
+  <header class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-10 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="text-amber-400 font-bold text-xl tracking-tight">XAUUSD</span>
+        <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">Signal Dashboard</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-sm">
+        <div>Harga: <span id="st-price" class="font-mono font-bold text-white">-</span></div>
+        <div>Tren H1: <span id="st-trend" class="font-bold px-2 py-0.5 rounded text-xs bg-slate-800">-</span></div>
+        <div>RSI M15: <span id="st-rsi" class="font-mono text-slate-200">-</span></div>
+        <div class="text-xs text-slate-400">Update: <span id="st-updated">-</span></div>
+        <button onclick="loadSignals()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded border border-slate-700">
+          Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Peringatan Berita High-Impact USD -->
+  <div id="news-banner" class="hidden bg-amber-500/15 border-b border-amber-500/40 text-amber-300 text-xs py-2 px-4 text-center"></div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Kiri: TradingView Chart -->
+    <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+      <div class="px-4 py-2.5 border-b border-slate-800 flex justify-between items-center text-sm">
+        <span class="font-semibold text-slate-200">Live Chart (Konfirmasi Visual)</span>
+        <span class="text-xs text-slate-400">OANDA:XAUUSD • M15</span>
+      </div>
+      <div class="h-[620px] w-full">
+        <div class="tradingview-widget-container h-full w-full">
+          <div id="tradingview_chart" class="h-full w-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kanan: Sinyal Terbaru, Kalkulator + Jurnal, & Riwayat -->
+    <section class="flex flex-col gap-5">
+
+      <!-- 1. Kartu Sinyal Terbaru -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">Sinyal Terbaru</h2>
+        <div id="latest-signal">
+          <p class="text-sm text-slate-500">Memuat data sinyal...</p>
+        </div>
+      </div>
+
+      <!-- 2. Kalkulator Lot Size & Catat ke Jurnal -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-sm font-semibold text-amber-400 uppercase tracking-wider">Kalkulator Lot & Jurnal</h2>
+          <button onclick="toggleWebhookConfig()" class="text-[11px] text-slate-400 hover:text-amber-400 underline">
+            Setup Webhook
+          </button>
+        </div>
+
+        <!-- Panel Setup URL Webhook -->
+        <div id="webhook-box" class="hidden mb-3 p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs">
+          <label class="block text-slate-400 mb-1">URL Google Apps Script Web App</label>
+          <div class="flex gap-2">
+            <input id="webhook-url" type="text" placeholder="https://script.google.com/macros/s/.../exec"
+              class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white focus:outline-none focus:border-amber-400" />
+            <button onclick="saveWebhookUrl()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-2.5 py-1 rounded">
+              Simpan
+            </button>
+          </div>
+        </div>
+
+        <!-- Toggle Tipe Akun Standard vs Cent -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 mb-3 text-xs font-semibold">
+          <button id="btn-acc-standard" onclick="setAccountType('STANDARD')"
+            class="py-1.5 rounded-md transition text-center">
+            Akun Standard
+          </button>
+          <button id="btn-acc-cent" onclick="setAccountType('CENT')"
+            class="py-1.5 rounded-md transition text-center">
+            Akun Cent
+          </button>
+        </div>
+        <p id="acc-hint" class="text-[11px] text-slate-400 mb-3"></p>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">Modal (USD)</label>
+            <input id="calc-balance" type="number" step="10" value="300"
+              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Risk per Trade (%)</label>
+            <input id="calc-risk" type="number" step="0.1" value="2"
+              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Entry Price</label>
+            <input id="calc-entry" type="number" step="0.01" placeholder="Auto dari sinyal"
+              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Stop Loss</label>
+            <input id="calc-sl" type="number" step="0.01" placeholder="Auto dari sinyal"
+              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 font-mono text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <!-- Hasil Perhitungan Lot -->
+        <div class="mt-3.5 bg-slate-950/80 border border-slate-800 rounded-lg p-3">
+          <div class="flex justify-between items-center">
+            <span id="res-lot-label" class="text-xs text-slate-400">Rekomendasi Lot</span>
+            <span id="res-lot" class="text-xl font-mono font-bold text-amber-400">-</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono">
+            <div class="text-rose-400">Max Risk: <span id="res-risk-usd">-</span></div>
+            <div class="text-slate-300 text-right">Jarak SL: <span id="res-sl-dist">-</span></div>
+            <div class="text-emerald-400">Est. TP1 (1:1): <span id="res-tp1-usd">-</span></div>
+            <div class="text-emerald-300 text-right">Est. TP2 (1:2): <span id="res-tp2-usd">-</span></div>
+          </div>
+          <p id="res-warning" class="text-[11px] text-amber-400/90 mt-2 hidden"></p>
+        </div>
+
+        <!-- Catatan & Tombol Catat ke Jurnal -->
+        <div class="mt-3 space-y-2">
+          <input id="journal-notes" type="text" placeholder="Catatan opsional (misal: konfirmasi pinbar M15)"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+          <button id="btn-journal" onclick="logToJournal()"
+            class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-white font-semibold text-xs py-2.5 rounded-lg transition">
+            Catat ke Jurnal Google Sheets
+          </button>
+          <p id="journal-status" class="text-[11px] text-center hidden"></p>
+        </div>
+      </div>
+
+      <!-- 3. Riwayat Sinyal -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
+        <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">Riwayat Sinyal</h2>
+        <div id="signal-history" class="space-y-3 max-h-[220px] overflow-y-auto pr-1">
+          <p class="text-sm text-slate-500">Belum ada riwayat.</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- TradingView Script -->
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+  <script>
+    // OPSIONAL: Tempel URL Apps Script (/exec) di sini agar otomatis aktif di semua perangkat
+    const DEFAULT_WEBHOOK_URL = "";
+
+    new TradingView.widget({
+      "autosize": true,
+      "symbol": "OANDA:XAUUSD",
+      "interval": "15",
+      "timezone": "Asia/Jakarta",
+      "theme": "dark",
+      "style": "1",
+      "locale": "id",
+      "enable_publishing": false,
+      "hide_side_toolbar": false,
+      "allow_symbol_change": false,
+      "studies": ["MASimple@tv-basicstudies", "RSI@tv-basicstudies"],
+      "container_id": "tradingview_chart"
+    });
+
+    const elBalance = document.getElementById("calc-balance");
+    const elRisk = document.getElementById("calc-risk");
+    const elEntry = document.getElementById("calc-entry");
+    const elSl = document.getElementById("calc-sl");
+    const elWebhookInput = document.getElementById("webhook-url");
+
+    elBalance.value = localStorage.getItem("xau_balance") || "300";
+    elRisk.value = localStorage.getItem("xau_risk") || "2";
+    elWebhookInput.value = localStorage.getItem("xau_webhook_url") || DEFAULT_WEBHOOK_URL;
+
+    let accountType = localStorage.getItem("xau_account_type") || "STANDARD";
+    let currentSignal = null;
+    let lastCalc = { lot: 0, riskUsd: 0 };
+    let lastLoadedSignalId = null;
+
+    function setAccountType(type) {
+      accountType = type;
+      localStorage.setItem("xau_account_type", type);
+
+      const btnStd = document.getElementById("btn-acc-standard");
+      const btnCent = document.getElementById("btn-acc-cent");
+
+      const activeClass = "py-1.5 rounded-md transition text-center bg-amber-500 text-slate-950";
+      const inactiveClass = "py-1.5 rounded-md transition text-center text-slate-400 hover:text-slate-200";
+
+      btnStd.className = type === "STANDARD" ? activeClass : inactiveClass;
+      btnCent.className = type === "CENT" ? activeClass : inactiveClass;
+
+      calculateLot();
+    }
+
+    function toggleWebhookConfig() {
+      document.getElementById("webhook-box").classList.toggle("hidden");
+    }
+
+    function saveWebhookUrl() {
+      const url = elWebhookInput.value.trim();
+      localStorage.setItem("xau_webhook_url", url);
+      document.getElementById("webhook-box").classList.add("hidden");
+      showJournalStatus("URL Webhook berhasil disimpan.", "text-emerald-400");
+    }
+
+    function showJournalStatus(text, colorClass) {
+      const el = document.getElementById("journal-status");
+      el.textContent = text;
+      el.className = `text-[11px] text-center ${colorClass}`;
+      el.classList.remove("hidden");
+    }
+
+    function calculateLot() {
+      const balance = parseFloat(elBalance.value);
+      const riskPct = parseFloat(elRisk.value);
+      const entry = parseFloat(elEntry.value);
+      const sl = parseFloat(elSl.value);
+
+      if (!isNaN(balance)) localStorage.setItem("xau_balance", balance);
+      if (!isNaN(riskPct)) localStorage.setItem("xau_risk", riskPct);
+
+      const contractValue = accountType === "STANDARD" ? 100 : 1;
+      const hintEl = document.getElementById("acc-hint");
+      const lotLabelEl = document.getElementById("res-lot-label");
+
+      if (accountType === "CENT") {
+        const usc = !isNaN(balance) ? (balance * 100).toLocaleString("en-US") : "0";
+        hintEl.textContent = `Mode Cent: $${balance || 0} = ${usc} USC (1.00 lot cent = $1 / $1 gerak)`;
+        lotLabelEl.textContent = "Rekomendasi Lot (Cent)";
+      } else {
+        hintEl.textContent = "Mode Standard: 1.00 lot = $100 / $1 gerak (0.01 lot = $1)";
+        lotLabelEl.textContent = "Rekomendasi Lot (Standard)";
+      }
+
+      const elLot = document.getElementById("res-lot");
+      const elRiskUsd = document.getElementById("res-risk-usd");
+      const elSlDist = document.getElementById("res-sl-dist");
+      const elTp1Usd = document.getElementById("res-tp1-usd");
+      const elTp2Usd = document.getElementById("res-tp2-usd");
+      const elWarn = document.getElementById("res-warning");
+
+      if (isNaN(balance) || isNaN(riskPct) || isNaN(entry) || isNaN(sl) || entry === sl) {
+        elLot.textContent = "-";
+        elRiskUsd.textContent = "-";
+        elSlDist.textContent = "-";
+        elTp1Usd.textContent = "-";
+        elTp2Usd.textContent = "-";
+        elWarn.classList.add("hidden");
+        lastCalc = { lot: 0, riskUsd: 0 };
+        return;
+      }
+
+      const riskUsd = balance * (riskPct / 100);
+      const slDistance = Math.abs(entry - sl);
+      const rawLot = riskUsd / (slDistance * contractValue);
+      const safeLot = Math.floor(rawLot * 100) / 100;
+
+      const actualRisk = safeLot * slDistance * contractValue;
+      const estTp1 = actualRisk;
+      const estTp2 = actualRisk * 2;
+
+      lastCalc = { lot: safeLot, riskUsd: Number(actualRisk.toFixed(2)) };
+      elSlDist.textContent = `$${slDistance.toFixed(2)} (${(slDistance * 10).toFixed(0)} pips)`;
+
+      if (safeLot < 0.01) {
+        elLot.textContent = "0.00 lot";
+        elRiskUsd.textContent = `Target $${riskUsd.toFixed(2)}`;
+        elTp1Usd.textContent = "-";
+        elTp2Usd.textContent = "-";
+        const minRiskNeeded = (slDistance * 0.01 * contractValue).toFixed(2);
+        elWarn.textContent = `SL terlalu lebar untuk 0.01 lot (butuh risk min. $${minRiskNeeded}). Coba ganti ke Akun Cent.`;
+        elWarn.classList.remove("hidden");
+      } else {
+        elLot.textContent = `${safeLot.toFixed(2)} lot`;
+        elRiskUsd.textContent = `$${actualRisk.toFixed(2)}`;
+        elTp1Usd.textContent = `+$${estTp1.toFixed(2)}`;
+        elTp2Usd.textContent = `+$${estTp2.toFixed(2)}`;
+        elWarn.classList.add("hidden");
+      }
+    }
+
+    async function logToJournal() {
+      const webhookUrl = (localStorage.getItem("xau_webhook_url") || DEFAULT_WEBHOOK_URL).trim();
+      if (!webhookUrl) {
+        document.getElementById("webhook-box").classList.remove("hidden");
+        showJournalStatus("Isi URL Google Apps Script Webhook terlebih dahulu.", "text-amber-400");
+        return;
+      }
+
+      const entry = parseFloat(elEntry.value);
+      const sl = parseFloat(elSl.value);
+      if (isNaN(entry) || isNaN(sl) || lastCalc.lot < 0.01) {
+        showJournalStatus("Pastikan Entry, SL, dan Lot (>= 0.01) sudah valid.", "text-rose-400");
+        return;
+      }
+
+      const action = currentSignal?.action || (entry > sl ? "BUY" : "SELL");
+      const slDist = Math.abs(entry - sl);
+      const tp1 = currentSignal?.tp1 ?? Number((action === "BUY" ? entry + slDist : entry - slDist).toFixed(2));
+      const tp2 = currentSignal?.tp2 ?? Number((action === "BUY" ? entry + slDist * 2 : entry - slDist * 2).toFixed(2));
+      const rawNotes = document.getElementById("journal-notes").value.trim();
+      const notesWithAcc = rawNotes ? `[${accountType}] ${rawNotes}` : `[${accountType}]`;
+
+      const payload = {
+        timestamp: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+        pair: "XAUUSD",
+        action: action,
+        entry: entry,
+        sl: sl,
+        tp1: tp1,
+        tp2: tp2,
+        lot: lastCalc.lot,
+        risk_usd: lastCalc.riskUsd,
+        notes: notesWithAcc
+      };
+
+      const btn = document.getElementById("btn-journal");
+      btn.disabled = true;
+      btn.textContent = "Mengirim ke Google Sheets...";
+
+      try {
+        await fetch(webhookUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        document.getElementById("journal-notes").value = "";
+        showJournalStatus(`Tercatat (${accountType}): ${action} ${lastCalc.lot} lot @ ${entry}`, "text-emerald-400");
+      } catch (err) {
+        showJournalStatus("Gagal mengirim ke webhook. Cek koneksi / URL.", "text-rose-400");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Catat ke Jurnal Google Sheets";
+      }
+    }
+
+    [elBalance, elRisk, elEntry, elSl].forEach(input => {
+      input.addEventListener("input", calculateLot);
+    });
+
+    async function loadSignals() {
+      try {
+        const res = await fetch(`./data/signals.json?t=${Date.now()}`);
+        const data = await res.json();
+
+        const st = data.market_status || {};
+        document.getElementById("st-price").textContent = st.price ? `$${st.price}` : "-";
+        document.getElementById("st-rsi").textContent = st.m15_rsi ?? "-";
+        document.getElementById("st-updated").textContent = data.last_checked || "-";
+
+        const trendEl = document.getElementById("st-trend");
+        trendEl.textContent = st.h1_trend || "-";
+        trendEl.className = "font-bold px-2 py-0.5 rounded text-xs " + (
+          st.h1_trend === "BULLISH" ? "bg-emerald-500/20 text-emerald-400" :
+          st.h1_trend === "BEARISH" ? "bg-rose-500/20 text-rose-400" :
+          "bg-slate-800 text-slate-300"
+        );
+
+        const newsBanner = document.getElementById("news-banner");
+        const ns = data.news_status || {};
+        if (ns.in_news_window && ns.active_event) {
+          newsBanner.innerHTML = `🚨 <b>ZONA NEWS HIGH-IMPACT USD:</b> ${ns.active_event.title} (${ns.active_event.time_wib}) — Sinyal otomatis di-pause ±60 menit.`;
+          newsBanner.className = "bg-rose-500/20 border-b border-rose-500/40 text-rose-300 text-xs py-2 px-4 text-center";
+        } else if (ns.upcoming_today && ns.upcoming_today.length > 0) {
+          const list = ns.upcoming_today.map(e => `${e.title} (${e.time_wib})`).join(" • ");
+          newsBanner.innerHTML = `📅 <b>Jadwal News Besar USD Hari Ini:</b> ${list}`;
+          newsBanner.className = "bg-amber-500/15 border-b border-amber-500/40 text-amber-300 text-xs py-2 px-4 text-center";
+        } else {
+          newsBanner.classList.add("hidden");
+        }
+
+        const signals = data.signals || [];
+        const latestEl = document.getElementById("latest-signal");
+        const historyEl = document.getElementById("signal-history");
+
+        if (signals.length === 0) {
+          currentSignal = null;
+          latestEl.innerHTML = `<p class="text-sm text-slate-400">Belum ada sinyal yang terbentuk. Scanner aktif jam 14:00–23:00 WIB.</p>`;
+          historyEl.innerHTML = `<p class="text-sm text-slate-500">Kosong.</p>`;
+          return;
+        }
+
+        const s = signals[0];
+        currentSignal = s;
+        const isBuy = s.action === "BUY";
+        const badgeColor = isBuy ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40" : "bg-rose-500/20 text-rose-400 border-rose-500/40";
+
+        latestEl.innerHTML = `
+          <div class="border rounded-lg p-3.5 ${badgeColor}">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-lg font-bold">${s.action} XAUUSD</span>
+              <span class="text-xs opacity-80">${s.candle_time} WIB</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-sm font-mono my-3 bg-slate-950/60 p-2.5 rounded">
+              <div><span class="text-slate-400 text-xs block">ENTRY</span>${s.entry}</div>
+              <div><span class="text-rose-400 text-xs block">STOP LOSS</span>${s.sl}</div>
+              <div><span class="text-emerald-400 text-xs block">TP 1 (1:1)</span>${s.tp1}</div>
+              <div><span class="text-emerald-300 text-xs block">TP 2 (1:2)</span>${s.tp2}</div>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${s.reason}</p>
+          </div>
+        `;
+
+        if (s.id !== lastLoadedSignalId) {
+          lastLoadedSignalId = s.id;
+          elEntry.value = s.entry;
+          elSl.value = s.sl;
+          calculateLot();
+        }
+
+        historyEl.innerHTML = signals.slice(1).map(item => `
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold ${item.action === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${item.action} @ ${item.entry}</span>
+              <span class="text-slate-500">${item.candle_time}</span>
+            </div>
+            <div class="text-slate-400 font-mono">SL: ${item.sl} | TP1: ${item.tp1} | TP2: ${item.tp2}</div>
+          </div>
+        `).join("") || `<p class="text-sm text-slate-500">Belum ada riwayat sebelumnya.</p>`;
+
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    setAccountType(accountType);
+    loadSignals();
+    setInterval(loadSignals, 60000);
+
+    // Registrasi Service Worker untuk PWA
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(err => console.log("SW error:", err));
+      });
+    }
+  </script>
+</body>
+</html>
