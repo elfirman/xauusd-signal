@@ -30,6 +30,7 @@
         <div>Harga: <span id="st-price" class="font-mono font-bold text-white">-</span></div>
         <div>Tren H1: <span id="st-trend" class="font-bold px-2 py-0.5 rounded text-xs bg-slate-800">-</span></div>
         <div>RSI M15: <span id="st-rsi" class="font-mono text-slate-200">-</span></div>
+        <div>PDH/PDL: <span id="st-pdhl" class="font-mono text-amber-300">-</span></div>
         <div class="text-xs text-slate-400">Update: <span id="st-updated">-</span></div>
         <button onclick="loadSignals()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded border border-slate-700">
           Refresh
@@ -166,7 +167,7 @@
           </div>
         </div>
 
-        <!-- Catatan & Tombol Catat ke Jurnal -->
+        <!-- Catatan, Tombol Catat, & Tombol Tutup Trade Cepat -->
         <div class="mt-3 space-y-2">
           <input id="journal-notes" type="text" placeholder="Catatan opsional (misal: konfirmasi pinbar M15)"
             class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
@@ -175,6 +176,21 @@
             Catat ke Jurnal Google Sheets
           </button>
           <p id="journal-status" class="text-[11px] text-center hidden"></p>
+
+          <div class="pt-2 mt-2 border-t border-slate-800">
+            <span class="block text-[10px] text-slate-400 uppercase tracking-wide mb-1.5">Tutup Trade OPEN Terakhir di Sheets:</span>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+              <button onclick="closeLastTrade('TP2')" class="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 py-1.5 rounded">
+                TP2 (+2R)
+              </button>
+              <button onclick="closeLastTrade('BE')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 py-1.5 rounded">
+                BE ($0)
+              </button>
+              <button onclick="closeLastTrade('SL')" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 py-1.5 rounded">
+                SL (-1R)
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -421,6 +437,30 @@
       }
     }
 
+    async function closeLastTrade(result) {
+      const webhookUrl = (localStorage.getItem("xau_webhook_url") || DEFAULT_WEBHOOK_URL).trim();
+      if (!webhookUrl) {
+        document.getElementById("webhook-box").classList.remove("hidden");
+        showJournalStatus("Isi URL Google Apps Script Webhook terlebih dahulu.", "text-amber-400");
+        return;
+      }
+
+      if (!confirm(`Tutup trade OPEN terakhir di Google Sheets sebagai ${result}?`)) return;
+
+      showJournalStatus(`Mengupdate trade terakhir menjadi ${result}...`, "text-amber-400");
+      try {
+        await fetch(webhookUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ type: "CLOSE_TRADE", result: result })
+        });
+        showJournalStatus(`Trade OPEN terakhir ditutup sebagai ${result} di Google Sheets.`, "text-emerald-400");
+      } catch (err) {
+        showJournalStatus("Gagal update ke Google Sheets.", "text-rose-400");
+      }
+    }
+
     [elBalance, elRisk, elEntry, elSl].forEach(input => {
       input.addEventListener("input", calculateLot);
     });
@@ -433,6 +473,7 @@
         const st = data.market_status || {};
         document.getElementById("st-price").textContent = st.price ? `$${st.price}` : "-";
         document.getElementById("st-rsi").textContent = st.m15_rsi ?? "-";
+        document.getElementById("st-pdhl").textContent = (st.pdh && st.pdl) ? `${st.pdh} / ${st.pdl}` : "-";
         document.getElementById("st-updated").textContent = data.last_checked || "-";
 
         const trendEl = document.getElementById("st-trend");
@@ -456,7 +497,6 @@
           newsBanner.classList.add("hidden");
         }
 
-        // Update Win Rate Scanner
         const stats = data.stats || {};
         const statsEl = document.getElementById("scanner-stats");
         if (stats.wins || stats.losses) {
