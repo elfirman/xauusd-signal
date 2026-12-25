@@ -178,8 +178,6 @@ def main():
     # 5. Cek Kondisi Sinyal
     signal_type = None
     reason = ""
-    signal_type = "BUY"
-    reason = "TES END-TO-END"
 
     if h1_trend == "BULLISH" and prev_c["rsi"] < 42 and curr_c["close"] > curr_c["open"]:
         signal_type = "BUY"
