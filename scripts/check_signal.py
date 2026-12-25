@@ -4,7 +4,6 @@ import requests
 import pandas as pd
 from datetime import datetime, timezone, timedelta
 
-# Ambil kredensial dari GitHub Secrets
 TWELVE_DATA_API_KEY = os.environ.get("TWELVE_DATA_API_KEY")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
@@ -12,33 +11,24 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 DATA_FILE = "data/signals.json"
 WIB = timezone(timedelta(hours=7))
 
-# Pengaturan Filter Berita High-Impact USD
-NEWS_BUFFER_MINUTES = 60       # Zona aman: 60 menit sebelum & sesudah news
-NEWS_FILTER_MODE = "SKIP"      # Pilih "SKIP" (tahan sinyal) atau "WARN" (kirim dengan peringatan)
+NEWS_BUFFER_MINUTES = 60
+NEWS_FILTER_MODE = "SKIP"  # "SKIP" atau "WARN"
 FF_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 
 def check_high_impact_usd_news() -> dict:
-    """Cek apakah ada berita High-Impact USD dalam rentang ±NEWS_BUFFER_MINUTES."""
     now_utc = datetime.now(timezone.utc)
-    result = {
-        "in_news_window": False,
-        "active_event": None,
-        "upcoming_today": []
-    }
+    result = {"in_news_window": False, "active_event": None, "upcoming_today": []}
 
     try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        resp = requests.get(FF_CALENDAR_URL, headers=headers, timeout=15)
+        resp = requests.get(FF_CALENDAR_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
         resp.raise_for_status()
         events = resp.json()
-
         today_wib = datetime.now(WIB).date()
 
         for ev in events:
             if ev.get("country") != "USD" or ev.get("impact") != "High":
                 continue
-
             date_str = ev.get("date")
             if not date_str:
                 continue
@@ -59,7 +49,6 @@ def check_high_impact_usd_news() -> dict:
             if abs(diff_minutes) <= NEWS_BUFFER_MINUTES:
                 result["in_news_window"] = True
                 result["active_event"] = event_info
-
     except Exception as e:
         print(f"Gagal mengambil kalender berita (lanjut tanpa filter): {e}")
 
@@ -109,19 +98,16 @@ def send_telegram(message: str):
         print("Telegram credentials tidak ditemukan, skip notifikasi.")
         return
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = {
-        "chat_id": TELEGRAM_CHAT_ID,
-        "text": message,
-        "parse_mode": "HTML"
-    }
-    requests.post(url, json=payload, timeout=15)
+    payload = {"chat_id": TELEGRAM_CHAT_ID, "text": message, "parse_mode": "HTML"}
+    resp = requests.post(url, json=payload, timeout=15)
+    print("Telegram response:", resp.status_code)
 
 
 def load_data() -> dict:
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r") as f:
             return json.load(f)
-    return {"last_checked": "-", "market_status": {}, "news_status": {}, "signals": []}
+    return {"last_checked": "-", "last_recap_date": "", "market_status": {}, "news_status": {}, "stats": {}, "signals": []}
 
 
 def save_data(data: dict):
@@ -130,8 +116,79 @@ def save_data(data: dict):
         json.dump(data, f, indent=2)
 
 
+def update_active_signals(signals: list, df_m15: pd.DataFrame) -> dict:
+    """Cek semua sinyal ACTIVE terhadap candle M15 terbaru (target TP2 vs SL)."""
+    for s in signals:
+        status = s.get("status", "ACTIVE")
+        if status != "ACTIVE":
+            continue
+
+        candle_time = s.get("candle_time", "")
+        after_candles = df_m15[df_m15["datetime"] > candle_time]
+
+        for _, c in after_candles.iterrows():
+            if s["action"] == "BUY":
+                if c["low"] <= s["sl"]:
+                    s["status"] = "HIT SL"
+                    s["closed_at"] = c["datetime"]
+                    break
+                elif c["high"] >= s["tp2"]:
+                    s["status"] = "HIT TP2"
+                    s["closed_at"] = c["datetime"]
+                    break
+            else:
+                if c["high"] >= s["sl"]:
+                    s["status"] = "HIT SL"
+                    s["closed_at"] = c["datetime"]
+                    break
+                elif c["low"] <= s["tp2"]:
+                    s["status"] = "HIT TP2"
+                    s["closed_at"] = c["datetime"]
+                    break
+
+    wins = sum(1 for s in signals if s.get("status") == "HIT TP2")
+    losses = sum(1 for s in signals if s.get("status") == "HIT SL")
+    active = sum(1 for s in signals if s.get("status", "ACTIVE") == "ACTIVE")
+    closed = wins + losses
+    win_rate = round((wins / closed) * 100, 1) if closed > 0 else 0.0
+
+    return {
+        "total": len(signals),
+        "wins": wins,
+        "losses": losses,
+        "active": active,
+        "win_rate": win_rate
+    }
+
+
+def maybe_send_daily_recap(db: dict, now_dt: datetime, h1_trend: str, live_price: float):
+    """Kirim rekap harian ke Telegram sekali per hari mulai jam 23:20 WIB."""
+    today_str = now_dt.strftime("%Y-%m-%d")
+    if now_dt.hour == 23 and now_dt.minute >= 20 and db.get("last_recap_date") != today_str:
+        today_signals = [s for s in db.get("signals", []) if str(s.get("candle_time", "")).startswith(today_str)]
+        t_total = len(today_signals)
+        t_win = sum(1 for s in today_signals if s.get("status") == "HIT TP2")
+        t_loss = sum(1 for s in today_signals if s.get("status") == "HIT SL")
+        t_active = sum(1 for s in today_signals if s.get("status", "ACTIVE") == "ACTIVE")
+
+        msg = (
+            f"📊 <b>REKAP HARIAN XAUUSD ({today_str})</b>\n\n"
+            f"💰 Harga Terakhir: <b>${round(live_price, 2)}</b>\n"
+            f"📈 Tren H1 Penutup: <b>{h1_trend}</b>\n\n"
+            f"🔔 <b>Sinyal Hari Ini:</b> {t_total}\n"
+            f"✅ HIT TP2: {t_win}\n"
+            f"❌ HIT SL: {t_loss}\n"
+            f"⏳ Masih Aktif: {t_active}\n\n"
+            f"📝 <i>Jangan lupa update status OPEN & PnL di Google Sheets Jurnal Trading XAUUSD.</i>"
+        )
+        send_telegram(msg)
+        db["last_recap_date"] = today_str
+        print("Rekap harian Telegram berhasil dikirim.")
+
+
 def main():
-    now_wib = datetime.now(WIB).strftime("%Y-%m-%d %H:%M WIB")
+    now_dt = datetime.now(WIB)
+    now_wib = now_dt.strftime("%Y-%m-%d %H:%M WIB")
     db = load_data()
 
     # 1. Cek Berita High-Impact USD
@@ -168,14 +225,20 @@ def main():
         "m15_atr": round(curr_c["atr"], 2)
     }
 
-    # 4. Jika masuk zona berita dan mode SKIP -> hentikan pemindaian sinyal
+    # 4. Auto-Tracking hasil sinyal sebelumnya (HIT TP2 / HIT SL)
+    db["stats"] = update_active_signals(db.get("signals", []), df_m15)
+
+    # 5. Cek Rekap Harian (jam 23:20+ WIB)
+    maybe_send_daily_recap(db, now_dt, h1_trend, live_price)
+
+    # 6. Jika masuk zona berita dan mode SKIP -> hentikan pemindaian sinyal baru
     if news_status["in_news_window"] and NEWS_FILTER_MODE == "SKIP":
         ev = news_status["active_event"]
         print(f"SKIP: Zona berita High-Impact USD ({ev['title']} @ {ev['time_wib']}).")
         save_data(db)
         return
 
-    # 5. Cek Kondisi Sinyal
+    # 7. Cek Kondisi Sinyal Baru
     signal_type = None
     reason = ""
 
@@ -186,7 +249,7 @@ def main():
         signal_type = "SELL"
         reason = f"H1 Downtrend (EMA50 < EMA200) + M15 Pullback RSI ({prev_c['rsi']:.1f} -> {curr_c['rsi']:.1f}) + Bearish Close"
 
-    # 6. Simpan & Kirim Sinyal Baru
+    # 8. Simpan & Kirim Sinyal Baru
     if signal_type:
         candle_time = curr_c["datetime"]
         already_sent = any(s.get("candle_time") == candle_time for s in db["signals"])
@@ -225,11 +288,14 @@ def main():
                 "atr": round(atr, 2),
                 "rsi": round(curr_c["rsi"], 2),
                 "reason": reason,
+                "status": "ACTIVE",
+                "closed_at": None,
                 "news_warning": news_status["active_event"]["title"] if news_status["in_news_window"] else None
             }
 
             db["signals"].insert(0, new_signal)
             db["signals"] = db["signals"][:50]
+            db["stats"] = update_active_signals(db["signals"], df_m15)
 
             msg = (
                 f"{emoji} <b>SINYAL {signal_type} XAUUSD</b>\n"
@@ -240,7 +306,7 @@ def main():
                 f"🎯 <b>TP 1 (1:1):</b> {tp1}\n"
                 f"🎯 <b>TP 2 (1:2):</b> {tp2}\n\n"
                 f"📊 <b>Alasan:</b> {reason}\n"
-                f"⚠️ <i>Cek chart dulu sebelum eksekusi manual.</i>"
+                f"⚠️ <i>Cek chart & checklist sebelum eksekusi manual.</i>"
             )
             send_telegram(msg)
             print(f"Sinyal baru dikirim: {signal_type} @ {entry}")
