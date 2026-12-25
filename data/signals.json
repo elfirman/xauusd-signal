@@ -1,10 +1,10 @@
 {
-  "last_checked": "2026-12-26 01:25 WIB",
+  "last_checked": "2026-12-26 01:39 WIB",
   "market_status": {
-    "price": 3639.47,
+    "price": 3639.69,
     "h1_trend": "BULLISH",
-    "m15_rsi": 49.0,
-    "m15_atr": 0.67
+    "m15_rsi": 50.5,
+    "m15_atr": 0.73
   },
   "news_status": {
     "in_news_window": false,
