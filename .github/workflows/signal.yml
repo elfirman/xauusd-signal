@@ -3,6 +3,7 @@ name: XAUUSD Signal Scanner
 on:
   schedule:
     - cron: '*/15 7-16 * * 1-5'
+    - cron: '30 16 * * 1-5'
   workflow_dispatch:
 
 permissions:
