@@ -1,1 +1,19 @@
-jk
+{
+  "name": "XAUUSD Signal Dashboard",
+  "short_name": "XAU Signal",
+  "description": "Dashboard sinyal trading XAUUSD, kalkulator lot size, dan jurnal otomatis.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
