@@ -93,6 +93,16 @@ def calc_atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
     return tr.ewm(alpha=1 / period, adjust=False).mean()
 
 
+def calc_pdh_pdl(df_h1: pd.DataFrame) -> tuple[float, float]:
+    """Hitung Previous Day High & Low dari hari trading sebelumnya."""
+    dates = df_h1["datetime"].str.slice(0, 10)
+    unique_dates = sorted(dates.unique())
+    if len(unique_dates) >= 2:
+        prev_day = df_h1[dates == unique_dates[-2]]
+        return round(float(prev_day["high"].max()), 2), round(float(prev_day["low"].min()), 2)
+    return 0.0, 0.0
+
+
 def send_telegram(message: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         print("Telegram credentials tidak ditemukan, skip notifikasi.")
@@ -117,7 +127,7 @@ def save_data(data: dict):
 
 
 def update_active_signals(signals: list, df_m15: pd.DataFrame) -> dict:
-    """Cek semua sinyal ACTIVE terhadap candle M15 terbaru (target TP2 vs SL)."""
+    """Cek semua sinyal ACTIVE terhadap candle M15 terbaru + kirim notif Telegram jika HIT TP2/SL."""
     for s in signals:
         status = s.get("status", "ACTIVE")
         if status != "ACTIVE":
@@ -127,24 +137,41 @@ def update_active_signals(signals: list, df_m15: pd.DataFrame) -> dict:
         after_candles = df_m15[df_m15["datetime"] > candle_time]
 
         for _, c in after_candles.iterrows():
+            hit_status = None
             if s["action"] == "BUY":
                 if c["low"] <= s["sl"]:
-                    s["status"] = "HIT SL"
-                    s["closed_at"] = c["datetime"]
-                    break
+                    hit_status = "HIT SL"
                 elif c["high"] >= s["tp2"]:
-                    s["status"] = "HIT TP2"
-                    s["closed_at"] = c["datetime"]
-                    break
+                    hit_status = "HIT TP2"
             else:
                 if c["high"] >= s["sl"]:
-                    s["status"] = "HIT SL"
-                    s["closed_at"] = c["datetime"]
-                    break
+                    hit_status = "HIT SL"
                 elif c["low"] <= s["tp2"]:
-                    s["status"] = "HIT TP2"
-                    s["closed_at"] = c["datetime"]
-                    break
+                    hit_status = "HIT TP2"
+
+            if hit_status:
+                s["status"] = hit_status
+                s["closed_at"] = c["datetime"]
+
+                # Kirim notifikasi hasil ke Telegram
+                if hit_status == "HIT TP2":
+                    msg = (
+                        f"✅ <b>TP2 TERCAPAI (+2R)</b>\n"
+                        f"Sinyal <b>{s['action']} XAUUSD</b> @ {s['entry']}\n"
+                        f"🎯 Target TP2: {s['tp2']}\n"
+                        f"🕒 Tersentuh: {c['datetime']} WIB\n"
+                        f"📝 <i>Klik tombol TP2 (+2R) di dashboard untuk update jurnal.</i>"
+                    )
+                else:
+                    msg = (
+                        f"❌ <b>STOP LOSS TERKENA (-1R)</b>\n"
+                        f"Sinyal <b>{s['action']} XAUUSD</b> @ {s['entry']}\n"
+                        f"🛑 Stop Loss: {s['sl']}\n"
+                        f"🕒 Tersentuh: {c['datetime']} WIB\n"
+                        f"📝 <i>Klik tombol SL (-1R) di dashboard untuk update jurnal.</i>"
+                    )
+                send_telegram(msg)
+                break
 
     wins = sum(1 for s in signals if s.get("status") == "HIT TP2")
     losses = sum(1 for s in signals if s.get("status") == "HIT SL")
@@ -162,7 +189,6 @@ def update_active_signals(signals: list, df_m15: pd.DataFrame) -> dict:
 
 
 def maybe_send_daily_recap(db: dict, now_dt: datetime, h1_trend: str, live_price: float):
-    """Kirim rekap harian ke Telegram sekali per hari mulai jam 23:20 WIB."""
     today_str = now_dt.strftime("%Y-%m-%d")
     if now_dt.hour == 23 and now_dt.minute >= 20 and db.get("last_recap_date") != today_str:
         today_signals = [s for s in db.get("signals", []) if str(s.get("candle_time", "")).startswith(today_str)]
@@ -195,10 +221,11 @@ def main():
     news_status = check_high_impact_usd_news()
     db["news_status"] = news_status
 
-    # 2. Analisa Tren di H1
+    # 2. Analisa Tren H1 & Level PDH/PDL
     df_h1 = fetch_candles("1h", outputsize=220)
     df_h1["ema50"] = df_h1["close"].ewm(span=50, adjust=False).mean()
     df_h1["ema200"] = df_h1["close"].ewm(span=200, adjust=False).mean()
+    pdh, pdl = calc_pdh_pdl(df_h1)
 
     h1_last = df_h1.iloc[-2]
     if h1_last["close"] > h1_last["ema50"] > h1_last["ema200"]:
@@ -222,23 +249,25 @@ def main():
         "price": round(live_price, 2),
         "h1_trend": h1_trend,
         "m15_rsi": round(curr_c["rsi"], 2),
-        "m15_atr": round(curr_c["atr"], 2)
+        "m15_atr": round(curr_c["atr"], 2),
+        "pdh": pdh,
+        "pdl": pdl
     }
 
-    # 4. Auto-Tracking hasil sinyal sebelumnya (HIT TP2 / HIT SL)
+    # 4. Auto-Tracking hasil sinyal sebelumnya + Notif Telegram HIT TP2/SL
     db["stats"] = update_active_signals(db.get("signals", []), df_m15)
 
     # 5. Cek Rekap Harian (jam 23:20+ WIB)
     maybe_send_daily_recap(db, now_dt, h1_trend, live_price)
 
-    # 6. Jika masuk zona berita dan mode SKIP -> hentikan pemindaian sinyal baru
+    # 6. Filter News High-Impact USD
     if news_status["in_news_window"] and NEWS_FILTER_MODE == "SKIP":
         ev = news_status["active_event"]
         print(f"SKIP: Zona berita High-Impact USD ({ev['title']} @ {ev['time_wib']}).")
         save_data(db)
         return
 
-    # 7. Cek Kondisi Sinyal Baru
+    # 7. Cek Kondisi Sinyal Baru (Logika tetap 100% sama)
     signal_type = None
     reason = ""
 
@@ -275,6 +304,10 @@ def main():
                 ev = news_status["active_event"]
                 news_warning = f"\n🚨 <b>PERINGATAN NEWS:</b> {ev['title']} ({ev['time_wib']})\n"
 
+            pd_info = ""
+            if pdh > 0 and pdl > 0:
+                pd_info = f"🧱 <b>PDH:</b> {pdh} ({round(pdh - entry, 2):+.2f}) | <b>PDL:</b> {pdl} ({round(pdl - entry, 2):+.2f})\n"
+
             new_signal = {
                 "id": f"{signal_type}_{candle_time}",
                 "candle_time": candle_time,
@@ -305,6 +338,7 @@ def main():
                 f"🛑 <b>Stop Loss:</b> {sl}\n"
                 f"🎯 <b>TP 1 (1:1):</b> {tp1}\n"
                 f"🎯 <b>TP 2 (1:2):</b> {tp2}\n\n"
+                f"{pd_info}"
                 f"📊 <b>Alasan:</b> {reason}\n"
                 f"⚠️ <i>Cek chart & checklist sebelum eksekusi manual.</i>"
             )
