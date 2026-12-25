@@ -50,14 +50,14 @@
         <span class="font-semibold text-slate-200">Live Chart (Konfirmasi Visual)</span>
         <span class="text-xs text-slate-400">OANDA:XAUUSD • M15</span>
       </div>
-      <div class="h-[620px] w-full">
+      <div class="h-[640px] w-full">
         <div class="tradingview-widget-container h-full w-full">
           <div id="tradingview_chart" class="h-full w-full"></div>
         </div>
       </div>
     </section>
 
-    <!-- Kanan: Sinyal Terbaru, Kalkulator + Jurnal, & Riwayat -->
+    <!-- Kanan: Sinyal Terbaru, Kalkulator + Checklist + Jurnal, & Riwayat -->
     <section class="flex flex-col gap-5">
 
       <!-- 1. Kartu Sinyal Terbaru -->
@@ -68,7 +68,7 @@
         </div>
       </div>
 
-      <!-- 2. Kalkulator Lot Size & Catat ke Jurnal -->
+      <!-- 2. Kalkulator Lot Size, Checklist Pre-Entry, & Jurnal -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex justify-between items-center mb-3">
           <h2 class="text-sm font-semibold text-amber-400 uppercase tracking-wider">Kalkulator Lot & Jurnal</h2>
@@ -91,12 +91,10 @@
 
         <!-- Toggle Tipe Akun Standard vs Cent -->
         <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 mb-3 text-xs font-semibold">
-          <button id="btn-acc-standard" onclick="setAccountType('STANDARD')"
-            class="py-1.5 rounded-md transition text-center">
+          <button id="btn-acc-standard" onclick="setAccountType('STANDARD')" class="py-1.5 rounded-md transition text-center">
             Akun Standard
           </button>
-          <button id="btn-acc-cent" onclick="setAccountType('CENT')"
-            class="py-1.5 rounded-md transition text-center">
+          <button id="btn-acc-cent" onclick="setAccountType('CENT')" class="py-1.5 rounded-md transition text-center">
             Akun Cent
           </button>
         </div>
@@ -125,11 +123,17 @@
           </div>
         </div>
 
-        <!-- Hasil Perhitungan Lot -->
+        <!-- Hasil Perhitungan Lot + One-Click Copy -->
         <div class="mt-3.5 bg-slate-950/80 border border-slate-800 rounded-lg p-3">
           <div class="flex justify-between items-center">
             <span id="res-lot-label" class="text-xs text-slate-400">Rekomendasi Lot</span>
-            <span id="res-lot" class="text-xl font-mono font-bold text-amber-400">-</span>
+            <div class="flex items-center gap-2">
+              <span id="res-lot" class="text-xl font-mono font-bold text-amber-400">-</span>
+              <button onclick="copyLot(this)" title="Copy Lot"
+                class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-slate-700">
+                Copy
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono">
             <div class="text-rose-400">Max Risk: <span id="res-risk-usd">-</span></div>
@@ -138,6 +142,28 @@
             <div class="text-emerald-300 text-right">Est. TP2 (1:2): <span id="res-tp2-usd">-</span></div>
           </div>
           <p id="res-warning" class="text-[11px] text-amber-400/90 mt-2 hidden"></p>
+        </div>
+
+        <!-- Checklist Disiplin Pre-Entry -->
+        <div class="mt-3 bg-slate-950/60 border border-slate-800 rounded-lg p-2.5">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-[11px] font-semibold text-slate-300 uppercase tracking-wide">Checklist Pre-Entry</span>
+            <span id="check-progress" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">0/3</span>
+          </div>
+          <div class="space-y-1.5 text-[11px] text-slate-300">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" class="pre-check accent-emerald-500 rounded" onchange="updateChecklist()" />
+              <span>Tidak nabrak S/R kuat H1/H4</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" class="pre-check accent-emerald-500 rounded" onchange="updateChecklist()" />
+              <span>Spread broker wajar (≤ $0.60 / 6 pips)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" class="pre-check accent-emerald-500 rounded" onchange="updateChecklist()" />
+              <span>Batas rugi harian (maks. 2x SL) belum tercapai</span>
+            </label>
+          </div>
         </div>
 
         <!-- Catatan & Tombol Catat ke Jurnal -->
@@ -152,10 +178,13 @@
         </div>
       </div>
 
-      <!-- 3. Riwayat Sinyal -->
+      <!-- 3. Riwayat Sinyal + Auto-Tracking Win Rate -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
-        <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">Riwayat Sinyal</h2>
-        <div id="signal-history" class="space-y-3 max-h-[220px] overflow-y-auto pr-1">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Riwayat Sinyal</h2>
+          <span id="scanner-stats" class="text-[11px] font-mono text-slate-400">-</span>
+        </div>
+        <div id="signal-history" class="space-y-2.5 max-h-[240px] overflow-y-auto pr-1">
           <p class="text-sm text-slate-500">Belum ada riwayat.</p>
         </div>
       </div>
@@ -167,7 +196,7 @@
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <script>
     // OPSIONAL: Tempel URL Apps Script (/exec) di sini agar otomatis aktif di semua perangkat
-    const DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxOZTaHM3P-uR4EoDxC6bqKMhORM2bdWyz1W7C9UnnIcZbr66YPeBaN7cpEZHSBWdjdqQ/exec";
+    const DEFAULT_WEBHOOK_URL = "";
 
     new TradingView.widget({
       "autosize": true,
@@ -194,10 +223,38 @@
     elRisk.value = localStorage.getItem("xau_risk") || "2";
     elWebhookInput.value = localStorage.getItem("xau_webhook_url") || DEFAULT_WEBHOOK_URL;
 
-    let accountType = localStorage.getItem("xau_account_type") || "STANDARD";
+    let accountType = localStorage.getItem("xau_account_type") || "CENT";
     let currentSignal = null;
     let lastCalc = { lot: 0, riskUsd: 0 };
     let lastLoadedSignalId = null;
+
+    function copyText(val, btn) {
+      navigator.clipboard.writeText(String(val)).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "✓";
+        btn.classList.add("text-emerald-400");
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove("text-emerald-400");
+        }, 1200);
+      });
+    }
+
+    function copyLot(btn) {
+      if (lastCalc.lot >= 0.01) {
+        copyText(lastCalc.lot.toFixed(2), btn);
+      }
+    }
+
+    function updateChecklist() {
+      const checks = document.querySelectorAll(".pre-check");
+      const checkedCount = Array.from(checks).filter(c => c.checked).length;
+      const badge = document.getElementById("check-progress");
+      badge.textContent = checkedCount === checks.length ? "Siap Entry (3/3)" : `${checkedCount}/3`;
+      badge.className = checkedCount === checks.length
+        ? "text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold"
+        : "text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400";
+    }
 
     function setAccountType(type) {
       accountType = type;
@@ -205,13 +262,11 @@
 
       const btnStd = document.getElementById("btn-acc-standard");
       const btnCent = document.getElementById("btn-acc-cent");
-
       const activeClass = "py-1.5 rounded-md transition text-center bg-amber-500 text-slate-950";
       const inactiveClass = "py-1.5 rounded-md transition text-center text-slate-400 hover:text-slate-200";
 
       btnStd.className = type === "STANDARD" ? activeClass : inactiveClass;
       btnCent.className = type === "CENT" ? activeClass : inactiveClass;
-
       calculateLot();
     }
 
@@ -231,6 +286,12 @@
       el.textContent = text;
       el.className = `text-[11px] text-center ${colorClass}`;
       el.classList.remove("hidden");
+    }
+
+    function statusBadge(status) {
+      if (status === "HIT TP2") return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">HIT TP2 ✅</span>`;
+      if (status === "HIT SL") return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400">HIT SL ❌</span>`;
+      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">ACTIVE ⏳</span>`;
     }
 
     function calculateLot() {
@@ -349,6 +410,8 @@
           body: JSON.stringify(payload)
         });
         document.getElementById("journal-notes").value = "";
+        document.querySelectorAll(".pre-check").forEach(c => c.checked = false);
+        updateChecklist();
         showJournalStatus(`Tercatat (${accountType}): ${action} ${lastCalc.lot} lot @ ${entry}`, "text-emerald-400");
       } catch (err) {
         showJournalStatus("Gagal mengirim ke webhook. Cek koneksi / URL.", "text-rose-400");
@@ -393,6 +456,15 @@
           newsBanner.classList.add("hidden");
         }
 
+        // Update Win Rate Scanner
+        const stats = data.stats || {};
+        const statsEl = document.getElementById("scanner-stats");
+        if (stats.wins || stats.losses) {
+          statsEl.textContent = `WR: ${stats.win_rate}% (${stats.wins}W / ${stats.losses}L)`;
+        } else {
+          statsEl.textContent = "WR: -";
+        }
+
         const signals = data.signals || [];
         const latestEl = document.getElementById("latest-signal");
         const historyEl = document.getElementById("signal-history");
@@ -412,14 +484,29 @@
         latestEl.innerHTML = `
           <div class="border rounded-lg p-3.5 ${badgeColor}">
             <div class="flex justify-between items-center mb-2">
-              <span class="text-lg font-bold">${s.action} XAUUSD</span>
+              <div class="flex items-center gap-2">
+                <span class="text-lg font-bold">${s.action} XAUUSD</span>
+                ${statusBadge(s.status)}
+              </div>
               <span class="text-xs opacity-80">${s.candle_time} WIB</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-sm font-mono my-3 bg-slate-950/60 p-2.5 rounded">
-              <div><span class="text-slate-400 text-xs block">ENTRY</span>${s.entry}</div>
-              <div><span class="text-rose-400 text-xs block">STOP LOSS</span>${s.sl}</div>
-              <div><span class="text-emerald-400 text-xs block">TP 1 (1:1)</span>${s.tp1}</div>
-              <div><span class="text-emerald-300 text-xs block">TP 2 (1:2)</span>${s.tp2}</div>
+              <div class="flex justify-between items-center">
+                <div><span class="text-slate-400 text-[10px] block">ENTRY</span>${s.entry}</div>
+                <button onclick="copyText('${s.entry}', this)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">Copy</button>
+              </div>
+              <div class="flex justify-between items-center">
+                <div><span class="text-rose-400 text-[10px] block">STOP LOSS</span>${s.sl}</div>
+                <button onclick="copyText('${s.sl}', this)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">Copy</button>
+              </div>
+              <div class="flex justify-between items-center">
+                <div><span class="text-emerald-400 text-[10px] block">TP 1 (1:1)</span>${s.tp1}</div>
+                <button onclick="copyText('${s.tp1}', this)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">Copy</button>
+              </div>
+              <div class="flex justify-between items-center">
+                <div><span class="text-emerald-300 text-[10px] block">TP 2 (1:2)</span>${s.tp2}</div>
+                <button onclick="copyText('${s.tp2}', this)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">Copy</button>
+              </div>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">${s.reason}</p>
           </div>
@@ -435,7 +522,10 @@
         historyEl.innerHTML = signals.slice(1).map(item => `
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs">
             <div class="flex justify-between items-center mb-1">
-              <span class="font-bold ${item.action === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${item.action} @ ${item.entry}</span>
+              <div class="flex items-center gap-2">
+                <span class="font-bold ${item.action === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${item.action} @ ${item.entry}</span>
+                ${statusBadge(item.status)}
+              </div>
               <span class="text-slate-500">${item.candle_time}</span>
             </div>
             <div class="text-slate-400 font-mono">SL: ${item.sl} | TP1: ${item.tp1} | TP2: ${item.tp2}</div>
@@ -451,7 +541,6 @@
     loadSignals();
     setInterval(loadSignals, 60000);
 
-    // Registrasi Service Worker untuk PWA
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch(err => console.log("SW error:", err));
