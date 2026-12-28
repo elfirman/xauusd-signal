@@ -1,15 +1,24 @@
 {
-  "last_checked": "2026-12-26 01:39 WIB",
+  "last_checked": "2026-12-28 16:38 WIB",
   "market_status": {
-    "price": 3639.69,
-    "h1_trend": "BULLISH",
-    "m15_rsi": 50.5,
-    "m15_atr": 0.73
+    "price": 3602.43,
+    "h1_trend": "BEARISH",
+    "m15_rsi": 48.65,
+    "m15_atr": 6.38,
+    "pdh": 3642.14,
+    "pdl": 3634.25
   },
   "news_status": {
     "in_news_window": false,
     "active_event": null,
     "upcoming_today": []
   },
-  "signals": []
+  "signals": [],
+  "stats": {
+    "total": 0,
+    "wins": 0,
+    "losses": 0,
+    "active": 0,
+    "win_rate": 0.0
+  }
 }
