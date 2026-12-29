@@ -1,10 +1,10 @@
 {
-  "last_checked": "2026-12-29 07:46 WIB",
+  "last_checked": "2026-12-29 22:41 WIB",
   "market_status": {
-    "price": 3602.12,
+    "price": 3563.46,
     "h1_trend": "BEARISH",
-    "m15_rsi": 57.48,
-    "m15_atr": 4.35,
+    "m15_rsi": 17.76,
+    "m15_atr": 7.65,
     "pdh": 3642.91,
     "pdl": 3582.43
   },
@@ -27,16 +27,16 @@
       "atr": 4.35,
       "rsi": 57.48,
       "reason": "H1 Downtrend (EMA50 < EMA200) + M15 Pullback RSI (62.2 -> 57.5) + Bearish Close",
-      "status": "ACTIVE",
-      "closed_at": null,
+      "status": "HIT SL",
+      "closed_at": "2026-12-29 08:00:00",
       "news_warning": null
     }
   ],
   "stats": {
     "total": 1,
     "wins": 0,
-    "losses": 0,
-    "active": 1,
+    "losses": 1,
+    "active": 0,
     "win_rate": 0.0
   }
 }
