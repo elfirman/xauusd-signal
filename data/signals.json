@@ -1,12 +1,12 @@
 {
-  "last_checked": "2026-12-29 22:41 WIB",
+  "last_checked": "2026-12-30 04:56 WIB",
   "market_status": {
-    "price": 3563.46,
+    "price": 3543.23,
     "h1_trend": "BEARISH",
-    "m15_rsi": 17.76,
-    "m15_atr": 7.65,
-    "pdh": 3642.91,
-    "pdl": 3582.43
+    "m15_rsi": 35.65,
+    "m15_atr": 4.58,
+    "pdh": 3623.32,
+    "pdl": 3552.65
   },
   "news_status": {
     "in_news_window": false,
