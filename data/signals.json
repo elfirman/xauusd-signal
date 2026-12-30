@@ -1,17 +1,23 @@
 {
-  "last_checked": "2026-12-30 21:56 WIB",
+  "last_checked": "2026-12-31 06:43 WIB",
   "market_status": {
-    "price": 3553.32,
+    "price": 3522.67,
     "h1_trend": "BEARISH",
-    "m15_rsi": 56.35,
-    "m15_atr": 6.38,
-    "pdh": 3623.32,
-    "pdl": 3552.65
+    "m15_rsi": 43.01,
+    "m15_atr": 6.54,
+    "pdh": 3571.94,
+    "pdl": 3521.39
   },
   "news_status": {
     "in_news_window": false,
     "active_event": null,
-    "upcoming_today": []
+    "upcoming_today": [
+      {
+        "title": "FOMC Meeting Minutes",
+        "time_wib": "02:00 WIB",
+        "minutes_away": -283
+      }
+    ]
   },
   "signals": [
     {
