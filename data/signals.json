@@ -1,12 +1,12 @@
 {
-  "last_checked": "2027-01-01 22:41 WIB",
+  "last_checked": "2027-01-02 04:51 WIB",
   "market_status": {
-    "price": 3575.95,
+    "price": 3575.98,
     "h1_trend": "SIDEWAYS",
-    "m15_rsi": 49.59,
-    "m15_atr": 0.75,
-    "pdh": 3593.63,
-    "pdl": 3509.26
+    "m15_rsi": 47.6,
+    "m15_atr": 0.53,
+    "pdh": 3588.47,
+    "pdl": 3569.96
   },
   "news_status": {
     "in_news_window": false,
